@@ -1,0 +1,33 @@
+seed: 42
+
+dataset:
+  name: mitdb
+  version: "1.0.0"
+  url: "https://physionet.org/content/mitdb/1.0.0/"
+  data_dir: "data/mitdb"
+  sampling_rate_hz: 360
+
+# Recorded for Phase 3 decisions. Not applied in Phase 1.
+# Records 102, 104, 107 and 217 are commonly excluded in AAMI-style
+# studies because they contain paced beats. Verify against PhysioNet
+# documentation before finalising the exclusion in Phase 3.
+reference_paced_records: ["102", "104", "107", "217"]
+
+# Paired recordings from the same patient (must share a split in Phase 3).
+paired_records: [["201", "202"]]
+
+paths:
+  outputs: "outputs"
+
+preprocessing:
+  low_hz: 0.5
+  high_hz: 40.0
+  before_s: 0.20
+  after_s: 0.40
+
+training:
+  batch_size: 128
+  epochs: 50
+  learning_rate: 0.001
+  patience: 8
+  channel: 0

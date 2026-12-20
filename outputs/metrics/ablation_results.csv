@@ -1,0 +1,4 @@
+variant,filter_signal,dropout,accuracy,macro_f1,epochs_requested,patience
+baseline,True,0.3,0.6967235873941413,0.49684446261098775,50,8
+no_filter,False,0.3,0.7036651395251978,0.4904307759575987,50,8
+no_dropout,True,0.0,0.8640844092739136,0.49605778794456346,50,8

@@ -1,0 +1,23 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+streamlit.log
+*.aux
+*.log
+*.out
+*.synctex.gz
+
+# MIT-BIH data is downloaded by scripts/phase1_inventory.py.
+data/mitdb/*
+
+# Generated/duplicate project deliverables not required to run the app.
+latex/
+latex.zip
+CardioExplain_AI_Final_Presentation.pptx
+FINAL_PRESENTATION.md
+PROJECT_WORK_DETAILS.md
+research_paper/manuscript_layout_check-3.png
+research_paper/manuscript_page-*.png
+research_paper/manuscript_revised.pdf

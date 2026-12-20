@@ -1,0 +1,29 @@
+[
+  {
+    "variant": "baseline",
+    "filter_signal": true,
+    "dropout": 0.3,
+    "accuracy": 0.6967235873941413,
+    "macro_f1": 0.49684446261098775,
+    "epochs_requested": 50,
+    "patience": 8
+  },
+  {
+    "variant": "no_filter",
+    "filter_signal": false,
+    "dropout": 0.3,
+    "accuracy": 0.7036651395251978,
+    "macro_f1": 0.4904307759575987,
+    "epochs_requested": 50,
+    "patience": 8
+  },
+  {
+    "variant": "no_dropout",
+    "filter_signal": true,
+    "dropout": 0.0,
+    "accuracy": 0.8640844092739136,
+    "macro_f1": 0.49605778794456346,
+    "epochs_requested": 50,
+    "patience": 8
+  }
+]

@@ -1,0 +1,287 @@
+\documentclass[journal]{IEEEtran}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{amsmath}
+\usepackage{url}
+
+\title{Explainable Deep Learning for Patient-Independent ECG Arrhythmia Classification}
+\author{Muhammad Ali,
+Attique Ahmed,
+and Marwa Jee%
+\thanks{Muhammad Ali: Pak-Austria Fachhochschule, School of Computing Science, Haripur, Khyber Pakhtunkhwa, Pakistan; ali.muhammad@paf-iast.edu.pk}
+\thanks{Attique Ahmed: Pak-Austria Fachhochschule, School of Computing Science, Haripur,Khyber Pakhtunkhwa, Pakistan; @paf-iast.edu.pk}
+\thanks{Marwa Jee: Pak-Austria Fachhochschule, School of Computing Science, Haripur,Khyber Pakhtunkhwa, Pakistan; @paf-iast.edu.pk}}
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Accurate and generalizable automated ECG heartbeat classification remains challenging when patient data overlap across experimental partitions. This work presents a software-based framework for five-class AAMI arrhythmia classification using the MIT-BIH Arrhythmia Database. The study uses 48 MIT-BIH records, maps heartbeat annotations to the AAMI categories N, S, V, F, and Q, and evaluates record-level, patient-independent partitions, with records 201 and 202 treated as a paired group. A primary 1D-CNN is compared with an LSTM, and 1D Grad-CAM and Integrated Gradients are used to examine model attributions. The reported 1D-CNN achieved accuracy 0.6742 and macro-F1 0.4397, compared with accuracy 0.4282 and macro-F1 0.2622 for the LSTM on the reported test split. A focal-loss run and several ablation configurations are also reported, together with aggregate bootstrap uncertainty and explicit CPU-only and single-seed limitations. These results demonstrate a research framework rather than a clinically validated diagnostic system.
+\end{abstract}
+
+\begin{IEEEkeywords}
+ECG, arrhythmia, MIT-BIH, explainable AI, convolutional neural networks, LSTM, patient-independent validation
+\end{IEEEkeywords}
+
+\section{Introduction}
+Automated ECG analysis can support research workflows by identifying recurring heartbeat morphologies and candidate arrhythmia classes. Many ECG classification studies rely on morphological features or learned representations, while modern approaches increasingly use convolutional and recurrent neural networks. However, evaluation validity depends strongly on how records and patients are assigned to training and test partitions.
+
+Morphology-based methods use waveform descriptors, intervals, or other engineered features to characterize beats before applying a classifier. De Chazal et al. proposed an inter-patient heartbeat classification methodology that explicitly distinguished patient-independent evaluation from designs that can mix beats from the same patient across partitions \cite{deChazal2004}. Their work illustrates the importance of record-level study design and motivated later discussion of generalization across patients.
+
+Deep-learning methods can learn temporal patterns directly from ECG sequences. Kiranyaz et al. described one-dimensional convolutional neural networks for ECG classification \cite{kiranyaz2016}. Recurrent models such as LSTMs provide an alternative sequential formulation. Direct comparison is difficult when studies differ in record selection, preprocessing, label grouping, class handling, and split strategy.
+
+The MIT-BIH Arrhythmia Database remains a common benchmark and provides annotated digital ECG recordings. The AAMI standardization supports grouping heartbeat symbols into the five N, S, V, F, and Q categories. Nevertheless, random partitioning of heartbeat windows can place beats from the same recording or patient in both training and test sets, potentially yielding optimistic estimates of patient-independent generalization.
+
+\section{Related Work and Research Gap}
+Intra-patient evaluation may be convenient because individual beats can be randomly divided among partitions. Inter-patient or patient-independent evaluation instead keeps records belonging to a patient or record group disjoint. Random beat-level splits are vulnerable to patient-specific morphology, timing, acquisition, and annotation effects that can be shared across partitions.
+
+CNN and recurrent architectures have both been applied to ECG classification. CNNs can learn local temporal morphology, whereas recurrent networks model sequence dependence. Comparative conclusions should be limited to equivalent preprocessing, split protocols, label mappings, and evaluation metrics. Class imbalance may also make accuracy insufficient, motivating macro-F1 and per-class reporting.
+
+Explainable AI has been used to identify waveform regions associated with model predictions. Grad-CAM produces class-specific localization maps by combining convolutional activations and gradients \cite{selvaraju2017}. Integrated Gradients attributes a prediction to input features through integration of gradients along a path from a baseline to the input \cite{sundararajan2017}. These methods are interpretive tools rather than physiological or clinical evidence.
+
+The research gap addressed here is a software framework that combines AAMI five-class MIT-BIH classification, record-level patient-independent partitioning, CNN and LSTM comparison, and 1D attribution methods. This manuscript describes the implemented study; it does not claim clinical validity.
+
+\section{Proposed Methodology}
+The pipeline downloads MIT-BIH records through WFDB, preprocesses and normalizes ECG segments, applies fixed heartbeat windows, maps annotations to AAMI classes, creates record-disjoint partitions, trains the primary 1D-CNN and comparative LSTM, evaluates final test predictions, and generates attribution outputs. Records 201 and 202 are treated as one paired group and assigned together.
+
+\section{Dataset Description}
+The MIT-BIH Arrhythmia Database is used as the source dataset \cite{goldberger2000,moody2001}. The inventory includes 48 records. MIT-BIH annotations are mapped to AAMI classes as shown in Table~\ref{tab:aami_mapping}. Symbols not listed in the table are excluded from mapped heartbeat counts. In the implemented inventory, the complete excluded-symbol set is $\{!, \text{``}, +, [, ], x, |, \sim\}$.
+
+\begin{table}[!t]
+\caption{AAMI five-class annotation mapping used in this study}
+\label{tab:aami_mapping}
+\centering
+\begin{tabular}{>{\raggedright\arraybackslash}p{0.16\columnwidth} >{\raggedright\arraybackslash}p{0.55\columnwidth}}
+\toprule
+ AAMI class & Annotation symbols \\
+\midrule
+N & N, L, R, e, j \\
+S & A, a, J, S \\
+V & V, E \\
+F & F \\
+Q & /, f, Q \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:splits} reports the implemented record-level split and mapped heartbeat counts.
+
+\begin{table*}[!t]
+\caption{Record-level patient-independent partition description}
+\label{tab:splits}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{p{0.08\textwidth}p{0.18\textwidth}cccccc}
+\toprule
+Split & Records & N & S & V & F & Q & Total\\
+\midrule
+Training & 209, 124, 200, 109, 122, 108, 210, 221, 112, 102, 217, 103, 230, 205, 111, 214, 208, 234, 118, 212, 233, 213, 219, 203, 121, 123, 222, 231, 201, 202, 119, 116, 228, 113 & 67,870 & 1,073 & 5,722 & 783 & 3,894 & 79,342\\
+Validation & 220, 232, 101, 207, 104, 215, 105 & 11,635 & 1,589 & 417 & 1 & 2,070 & 15,712\\
+Test & 107, 114, 115, 117, 100, 106, 223 & 11,095 & 119 & 1,096 & 18 & 2,078 & 14,406\\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+Records 201 and 202 are paired recordings belonging to the same individual and must remain in the same partition.
+
+\section{ECG Preprocessing}
+A fourth-order zero-phase Butterworth band-pass filter is applied to each record (0.5--40 Hz; normalized by the 180 Hz Nyquist frequency), before fixed-window segmentation. A fixed window spanning 0.20 s before to 0.40 s after each annotated beat is extracted. At 360 Hz, this corresponds to 216 samples, subject to boundary validation.
+
+Extracted windows are z-normalized:
+\[
+z_i=\frac{x_i-\mu}{\sigma}.
+\]
+The filter is specified by fixed configuration rather than fitted statistics. Each extracted window is z-normalized independently using that window's mean and standard deviation; no training-, validation-, or test-partition statistics are fitted for normalization.
+
+\section{Patient-Independent Validation}
+Record groups are kept disjoint across training (34 records), validation (7 records), and test (7 records) partitions. Individual heartbeat samples are not randomly redistributed across partitions to improve coverage or class balance. The validation set is used for model selection and early stopping, and the test set is used for final evaluation only. Records 201 and 202 are grouped together and assigned to training.
+
+\section{Proposed 1D-CNN Architecture}
+No separate architecture-figure asset is generated in the repository.
+
+Table~\ref{tab:cnn_architecture} describes the implemented 1D-CNN.
+
+\begin{table*}[!t]
+\caption{1D-CNN architecture placeholder}
+\label{tab:cnn_architecture}
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{p{0.14\textwidth}p{0.27\textwidth}p{0.22\textwidth}p{0.18\textwidth}}
+\toprule
+Layer & Type & Output shape & Parameters\\
+\midrule
+Input & 1D ECG & $1\times216$ & 0\\
+Conv stage 1 & Conv $1\rightarrow32$, k7, padding3; BN; ReLU; pool & $32\times108$ & 320\\
+Conv stage 2 & Conv $32\rightarrow64$, k5, padding2; BN; ReLU; pool & $64\times54$ & 10,432\\
+Additional conv & Conv $64\rightarrow128$, k3, padding1; BN; ReLU & $128\times54$ & 24,960\\
+Pooling & Adaptive average pooling & $128\times1$ & 0\\
+Classifier & Flatten; dropout0.3; FC $128\rightarrow64$; ReLU & 64 & 8,256\\
+Output & FC $64\rightarrow5$ & 5 & 325\\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\section{LSTM Comparative Architecture}
+No separate architecture-figure asset is generated in the repository.
+
+Table~\ref{tab:lstm_architecture} provides the implemented comparator architecture.
+
+\begin{table*}[!t]
+\caption{LSTM comparator architecture placeholder}
+\label{tab:lstm_architecture}
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{p{0.14\textwidth}p{0.27\textwidth}p{0.22\textwidth}p{0.18\textwidth}}
+\toprule
+Layer & Type & Output shape & Parameters\\
+\midrule
+Input & ECG sequence & $216\times1$ & 0\\
+LSTM & 2 layers, hidden size 64 & $64$ (final top-layer hidden state) & 50,432\\
+Classifier & FC $64\rightarrow5$ & 5 & 325\\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\section{Explainable AI Framework}
+For 1D Grad-CAM, convolutional activations and class-specific gradients are used to produce a temporal attribution map for a selected prediction \cite{selvaraju2017}. The implementation targets the final convolutional block in \texttt{model.features[-1]}, i.e.\ the third 1D-convolutional/ReLU block before adaptive pooling.
+
+Integrated Gradients attributes a prediction to input features by integrating gradients along a path from a baseline to the input sample \cite{sundararajan2017}. In this study, the baseline is an all-zero signal of the same input length and the implementation uses 50 integration steps. The resulting attributions should be interpreted as model behavior, not physiological causality.
+
+Repository outputs contain an executed explainability example, but a systematic correctness-stratified or class-wise attribution study is not reported. Appropriate follow-up analyses would compare attributions for correctly and incorrectly classified beats and examine consistency across samples and AAMI classes.
+
+\section{Experimental Setup}
+The experiments use AdamW with learning rate $10^{-3}$ and PyTorch default weight decay $10^{-2}$, class-weighted cross-entropy, and batch size 128. Class weights are computed as $count(sum)/(5\cdot\max(count,1))$ from training partition counts. Focal loss with $\gamma=2$ is evaluated as an alternative. Early stopping monitors validation loss and patience is 8. The recorded CNN, LSTM, focal-loss, and ablation histories contain 10, 13, 10, 11, 9, and 9 epochs respectively (main CNN/LSTM/focal/baseline/no-filter/no-dropout). Focal loss and ablations request up to 50 epochs. The 1D-CNN, LSTM, focal-loss, and ablation executions are CPU-only and should not be interpreted as GPU-optimized or fully tuned comparisons. Record splitting uses configured seed 42; run-specific model-initialization and training seeds are not recorded and therefore should not be claimed.
+
+\section{Evaluation Metrics}
+Accuracy and macro-F1 are primary summary metrics. Per-class precision, recall, sensitivity, specificity, and F1 are reported where available. Sensitivity is the true-positive rate and recall. Specificity for class $c$ uses a one-vs-rest formulation:
+\[
+\mathrm{Specificity}_c=\frac{\mathrm{TN}_c}{\mathrm{TN}_c+\mathrm{FP}_c}.
+\]
+Macro-F1 averages per-class F1 values without averaging by class support.
+
+\section{Results}
+The reported CPU-only 1D-CNN achieved accuracy 0.6742 and macro-F1 0.4397. The LSTM achieved accuracy 0.4282 and macro-F1 0.2622. These values describe the reported experiments only; numerical differences should not be interpreted as statistically established model superiority because independent-seed repeats and patient-clustered inference are not reported.
+
+Table~\ref{tab:model_comparison} summarizes the main models. Table~\ref{tab:additional} summarizes the loss and ablation runs using the reported values. The focal-loss run ($\gamma=2$, 50-epoch request, patience 8) achieved accuracy 0.5800 and macro-F1 0.4202. The filtered, dropout 0.3 ablation achieved accuracy 0.6967 and macro-F1 0.4968; the unfiltered, dropout 0.3 ablation achieved accuracy 0.7037 and macro-F1 0.4904; and the filtered, dropout 0.0 ablation achieved accuracy 0.8641 and macro-F1 0.4961.
+
+\begin{table}[!t]
+\caption{Primary patient-independent model comparison}
+\label{tab:model_comparison}
+\centering
+\begin{tabular}{lcc}
+\toprule
+Model & Accuracy & Macro-F1\\
+\midrule
+1D-CNN & 0.6742 & 0.4397\\
+LSTM & 0.4282 & 0.2622\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table*}[!t]
+\caption{Focal-loss and ablation experiments}
+\label{tab:additional}
+\centering
+\small
+\begin{tabular}{p{0.14\textwidth}p{0.42\textwidth}cc}
+\toprule
+Experiment & Configuration & Accuracy & Macro-F1\\
+\midrule
+Focal loss & $\gamma=2$, 50 epoch request, patience 8 & 0.5800 & 0.4202\\
+Ablation & Filtered, dropout 0.3 & 0.6967 & 0.4968\\
+Ablation & Unfiltered, dropout 0.3 & 0.7037 & 0.4904\\
+Ablation & Filtered, dropout 0.0 & 0.8641 & 0.4961\\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+Table~\ref{tab:perclass} reports the verified CNN test results.
+
+\begin{table*}[!t]
+\caption{CNN per-class test results template}
+\label{tab:perclass}
+\centering
+\small
+\begin{tabular}{lcccc}
+\toprule
+Class & Precision & Recall & Specificity & F1\\
+\midrule
+N & 0.9631 & 0.6136 & 0.9212 & 0.7496\\
+S & 0.0050 & 0.0924 & 0.8475 & 0.0095\\
+V & 0.3030 & 0.7509 & 0.8578 & 0.4318\\
+F & 0.0055 & 0.1111 & 0.9750 & 0.0106\\
+Q & 0.9990 & 0.9952 & 0.9998 & 0.9971\\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+An aggregate row-wise multinomial bootstrap of the CNN test confusion matrix using 10,000 resamples reported an accuracy interval [0.6669, 0.6815] and macro-F1 interval [0.4351, 0.4446]. This is not a patient-clustered confidence interval and should not be interpreted as a patient-level estimate.
+
+Repository figures for the confusion matrix, model comparison, training history, and explainability example are available.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{../outputs/figures/cnn_confusion_matrix.png}
+\caption{CNN test confusion matrix.}
+\label{fig:confusion}
+\end{figure}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{../outputs/figures/model_comparison.png}
+\caption{Primary model comparison.}
+\label{fig:comparison}
+\end{figure}
+
+\section{Discussion}
+The reported 1D-CNN and LSTM values differ on this test split, but this single reported result does not establish a statistically supported or fully generalizable superiority claim. The CPU-only design, record split, configured split seed 42, and unrecorded run-specific training seeds limit interpretation.
+
+The reported focal-loss macro-F1 of 0.4202 is below the separately reported weighted-CNN macro-F1 of 0.4397. This result does not establish focal loss as inferior or superior because the configurations, actual epochs run, and independent repeats are not fully matched and run-specific seeds are not recorded. The ablation macro-F1 values are 0.4968, 0.4904, and 0.4961 for filtered/dropout 0.3, unfiltered/dropout 0.3, and filtered/dropout 0.0, respectively. These close differences require per-class and repeated-seed analysis before interpretation.
+
+The no-dropout run has accuracy 0.8641 but macro-F1 0.4961. The large accuracy--macro-F1 difference may indicate majority-class bias and poorer minority-class performance, but this cannot be concluded definitively from aggregate values alone. Per-class precision, recall, specificity, F1, and confusion-matrix analysis are needed.
+
+The S and F classes are particularly sensitive to minority-class instability. The test partition contains 119 S samples and 18 F samples, so apparent class effects may be unstable.
+
+\section{Explainability Analysis}
+An executed example was generated using 1D Grad-CAM and Integrated Gradients with a zero baseline, but class-wise and correctness-stratified attribution analysis is not reported as completed. Attribution highlights can be used to inspect where a model is concentrating temporal sensitivity. They should not be interpreted as physiological causality or clinical evidence.
+
+The explainability analysis should compare attributions for correctly versus incorrectly classified beats and examine consistency across samples and AAMI classes. Repository findings are limited to an example; no systematic completed analysis or verified aggregate finding is reported. Agreement among attribution methods or consistency across samples should be discussed as model-level evidence only.
+
+\section{Limitations}
+The study is limited by CPU-only execution, configured split seed 42, unrecorded run-specific training seeds, and the absence of independent-seed repeats. The aggregate bootstrap is not patient-clustered. The dataset is one single database and has a limited record mix and minority-class representation. Per-class instability may be especially pronounced for S and F. External validation, patient-clustered uncertainty, and independent-seed repeats are required. No external validation or prospective clinical validation was reported. The framework is not a clinical diagnostic system and the reported experiments do not establish clinical validity.
+
+\section{Conclusion}
+The implemented software framework combines MIT-BIH AAMI heartbeat mapping, fixed-window preprocessing, record-disjoint patient-independent partitioning, a 1D-CNN, an LSTM comparator, and 1D attribution methods. The primary reported 1D-CNN achieved accuracy 0.6742 and macro-F1 0.4397, while the LSTM achieved accuracy 0.4282 and macro-F1 0.2622. Additional focal-loss and ablation experiments are reported as exploratory and require matched, repeated, fully documented comparisons before strong conclusions.
+
+\section{Future Research Directions}
+Future work should include multi-seed and matched-hyperparameter repeats, patient-clustered bootstrap or other patient-level uncertainty estimation, and larger repeated partitions. Candidate external datasets such as INCART or PTB-XL could assess cross-database generalization, subject to confirming their access, licensing, annotation, and preprocessing compatibility. Per-class threshold tuning and robust minority-class analysis should precede stronger claims. Prospective clinical validation would require a separate, externally governed study and is beyond the current research framework.
+
+\section{Data and Code Availability}
+Code and project artifacts: \url{https://github.com/alimustafvi202/cardioai}. The MIT-BIH Arrhythmia Database is available through PhysioNet \cite{goldberger2000,moody2001}.
+
+\section{Ethics and Conflict of Interest}
+No human-subject ethics approval was applicable for use of the de-identified/public MIT-BIH benchmark data. The authors declare no conflicts of interest. This research received no external funding.
+
+\begin{thebibliography}{00}
+\bibitem{deChazal2004}
+P. de Chazal, M. O'Dwyer, and R. B. Reilly, ``Automatic classification of heartbeats using ECG morphology and heartbeat interval features,'' \emph{IEEE Trans. Biomed. Eng.}, vol. 51, no. 7, pp. 1196--1206, 2004.
+
+\bibitem{kiranyaz2016}
+S. Kiranyaz, T. Ince, and M. Gabbouj, ``Real-time patient-specific ECG classification by 1-D convolutional neural networks,'' \emph{IEEE Trans. Biomed. Eng.}, vol. 63, no. 7, pp. 1346--1357, 2016.
+
+\bibitem{goldberger2000}
+A. L. Goldberger et al., ``PhysioBank, PhysioToolkit, and PhysioNet: Components of a new research resource for complex physiologic signals,'' \emph{Circulation}, vol. 101, no. 23, pp. e215--e220, 2000.
+
+\bibitem{moody2001}
+G. B. Moody and R. G. Mark, ``The impact of the MIT-BIH Arrhythmia Database,'' \emph{IEEE Eng. Med. Biol. Mag.}, vol. 20, no. 3, pp. 45--50, 2001.
+
+\bibitem{selvaraju2017}
+R. R. Selvaraju, M. Cogswell, A. Das, R. Vedantam, D. Parikh, and D. Batra, ``Grad-CAM: Visual explanations from deep networks via gradient-based localization,'' in \emph{Proc. IEEE Int. Conf. Computer Vision (ICCV)}, 2017, pp. 618--626.
+
+\bibitem{sundararajan2017}
+M. Sundararajan, A. Taly, and Q. Yan, ``Axiomatic attribution for deep networks,'' in \emph{Proc. 34th Int. Conf. Machine Learning (ICML)}, 2017, pp. 2702--2711.
+\end{thebibliography}
+\end{document}

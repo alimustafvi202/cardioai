@@ -1,0 +1,15 @@
+{
+  "dataset": "mitdb",
+  "version": "1.0.0",
+  "url": "https://physionet.org/content/mitdb/1.0.0/",
+  "n_records": 48,
+  "seed": 42,
+  "sampling_rate_hz": 360,
+  "total_mapped_beats": 109494,
+  "excluded_annotations": 3153,
+  "python": "3.12.10",
+  "numpy": "2.5.5",
+  "pandas": "3.1.2",
+  "wfdb": "6.3.0",
+  "timestamp_utc": "2026-12-20T10:23:25.310099+00:00"
+}

@@ -1,0 +1,16 @@
+{
+  "method": "row-wise multinomial bootstrap of aggregate test confusion matrix",
+  "n_bootstrap": 10000,
+  "seed": 42,
+  "accuracy": {
+    "mean": 0.6741786894349576,
+    "p2_5": 0.6669443287519089,
+    "p97_5": 0.681452172705817
+  },
+  "macro_f1": {
+    "mean": 0.43973839230621486,
+    "p2_5": 0.4351454297354441,
+    "p97_5": 0.4445604097410431
+  },
+  "warning": "Aggregate confusion-matrix bootstrap is not patient-clustered and is not a patient-level confidence interval."
+}
